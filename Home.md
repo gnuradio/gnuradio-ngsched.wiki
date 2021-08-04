@@ -83,9 +83,19 @@ int new_block_impl::general_work(int noutput_items,
 
 ## Detailed Design
 
-TODO
+This section contains detailed design information for the changes introduced in the accelerated block interface. 
 
 ### Single Mapped Buffer Abstraction
+
+The ability of the GNU Radio runtime to directly manipulate device-specific (aka "custom") buffers is a key aspect of the accelerated block interface changes. Integrating device-specific buffers into the runtime required several changes, the most significant of which is the refinement of the runtime `buffer` class and the creation of the single mapped buffer abstraction.
+
+A GNU Radio flow graph contains a series of blocks where each pair of blocks is connected by a buffer.  The "upstream" block writes (produces) to the buffer while the "downstream" block reads (consumes) from the buffer. 
+
+![buffer](https://i.imgur.com/fCouLOE.png)
+
+A GNU Radio buffer may have only one writer but multiple readers. The `buffer` class provides an abstraction over top of the underlying buffer itself. Likewise the `buffer_reader` class provides an abstraction for each reader, one or more `buffer_reader` instances are attached to each `buffer` instance. The underlying buffers, which the `buffer` class wraps, are very elegantly implemented circular buffers. The `vmcircbuf` class provides the circular buffer interface although several implementations exist. Fundamentally the `vmcircbuf` interface relies on virtual memory "double mapping" to provide the illusion of an automatically wrapping memory buffer (see https://www.gnuradio.org/blog/2017-01-05-buffers/ for additional details). This approach works very well for host buffers where the virtual memory mapping to the underlying physical memory can be manipulated but does not work well for device-specific buffers where the virtual memory mapping cannot be manipulated.  
+
+
 
 ### Buffer Type
 
@@ -94,6 +104,8 @@ TODO
 ### Callback Functions
 
 ### Custom Lock Interface
+
+### Data movement (post work)
 
 ### host_buffer Class
 
