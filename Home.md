@@ -95,7 +95,17 @@ A GNU Radio flow graph contains a series of blocks where each pair of blocks is 
 
 A GNU Radio buffer may have only one writer but multiple readers. The `buffer` class provides an abstraction over top of the underlying buffer itself. Likewise the `buffer_reader` class provides an abstraction for each reader, one or more `buffer_reader` instances are attached to each `buffer` instance. The underlying buffers, which the `buffer` class wraps, are very elegantly implemented circular buffers. The `vmcircbuf` class provides the circular buffer interface although several implementations exist. Fundamentally the `vmcircbuf` interface relies on virtual memory "double mapping" to provide the illusion of an automatically wrapping memory buffer (see https://www.gnuradio.org/blog/2017-01-05-buffers/ for additional details). This approach works very well for host buffers where the virtual memory mapping to the underlying physical memory can be manipulated but does not work well for device-specific buffers where the virtual memory mapping cannot be manipulated.  
 
+The single mapped buffer abstraction was created to provide a similar encapsulation for underlying buffers whose virtual memory mapping cannot be manipulated. This applies to the majority if not all device-specific buffers. One side effect of the single mapped buffer abstraction is that, unlike the traditional double mapped buffers, single mapped buffers require explicit management to handle wrapping from the end of the buffer back to the beginning. Two callback functions handle wrapping and they are described in detail in the [Callback Functions](#callback-functions) section below.
 
+Some refactoring was necessary to accommodate the new single mapped buffer abstraction alongside the existing double mapped buffer abstraction. The existing `buffer` class was refactored to be an abstract base class for underlying buffer wrapper abstractions. It provides the interface that those abstractions use to hook into the GNU Radio runtime. The `buffer_double_mapped` and `buffer_single_mapped` classes now derive from the `buffer` class and implement its interface (see the simplified class diagram below). The `buffer_double_mapped` class, as its name suggests, contains the double mapped buffer abstraction that was previously contained within the `buffer` class. The `buffer_single_mapped` class contains the new single mapped buffer abstraction that was added as part of the accelerated block interface changes. 
+
+![buffer_hierarchy](https://i.imgur.com/MbKw7WA.png)
+
+The `buffer_single_mapped` class is itself an abstract class that represents the interface for single mapped buffers. In the diagram above the interface functions are listed in the gray box.  Functions that are pure virtual, that is functions that must be overridden, are listed in bold. The remaining non-bold functions are all virtual, that is they may be overridden if specific customization is necessary.  Device-specific "custom buffers" must derive from the `buffer_single_mapped` class and implement the interface, which includes the functions listed in bold at a minimum. Note that the `host_buffer` class is an example implementation of the interface using host buffers. Additional information about it is available in the [host_buffer Class](#host_buffer-class) section below. The `cuda_buffer` and `hip_buffer` classes also derive from the `buffer_single_mapped` class but they reside externally in separate OOT modules.
+
+![buffer_reader_hierarchy](https://i.imgur.com/bJiTPHo.png)
+
+Additional minor refactoring of the `buffer_reader` class was also necessary to support the single mapped buffer abstraction. The `buffer_reader_sm` ("sm" for single mapped) was created to customize the behavior of several `buffer_reader` functions when used with `buffer_single_mapped` derived classes. To support this, several functions in the `buffer_reader` class were marked virtual. The `buffer_reader_sm` then derives from `buffer_reader` and overrides those virtual functions. The `buffer_reader` class was also slightly refactored to redirect most calls back to the corresponding `buffer` object where possible. This refactoring eliminated the need to create a specific `buffer_reader` derived class to accompany each `buffer_single_mapped` derived class. That is, it should be possible to use `buffer_reader_sm` with any `buffer_single_mapped` derived class. For example, the `host_buffer`, `cuda_buffer`, and `hip_buffer` classes all utilized `buffer_reader_sm` without requiring their own corresponding specific derived classes.
 
 ### Buffer Type
 
@@ -109,5 +119,5 @@ A GNU Radio buffer may have only one writer but multiple readers. The `buffer` c
 
 ### host_buffer Class
 
-
+### A Note About OpenCL
 
