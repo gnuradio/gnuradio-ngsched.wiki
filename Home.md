@@ -109,7 +109,17 @@ Additional minor refactoring of the `buffer_reader` class was also necessary to 
 
 ### Buffer Type
 
+The `buffer_type` type (see `include/gnuradio/buffer_type.h`) was created to provide an easy mechanism to connect blocks with the potentially custom buffers that they intend to use. Furthermore `buffer_type` is intended do this in a type consistent way such that arbitrary `buffer_single_mapped` derived classes implementing "custom buffers" can be added easily via OOT modules. In addition to providing type information `buffer_type` instances also provide a mechanism, via a pointer to a simple factory function, to create the corresponding `buffer` derived class instance.
+
+The `buffer_type` type itself is defined as:
+```c++
+typedef const buffer_type_base& buffer_type;
+```
+Each `buffer_type` instance is therefore a constant reference to singleton instance of a class derived from `buffer_type_base`.  A macro function: `MAKE_CUSTOM_BUFFER_TYPE(<classname>, <factory function pointer>)` was created to facilitate easy creation of `buffer_type` instances.
+
 ### Replace Upstream
+
+that is
 
 ### Callback Functions
 
