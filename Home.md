@@ -115,7 +115,52 @@ The `buffer_type` type itself is defined as:
 ```c++
 typedef const buffer_type_base& buffer_type;
 ```
-Each `buffer_type` instance is therefore a constant reference to singleton instance of a class derived from `buffer_type_base`.  A macro function: `MAKE_CUSTOM_BUFFER_TYPE(<classname>, <factory function pointer>)` was created to facilitate easy creation of `buffer_type` instances.
+Each `buffer_type` instance is therefore a constant reference to singleton instance of a class derived from `buffer_type_base`.  A macro function: `MAKE_CUSTOM_BUFFER_TYPE(<classname>, <factory function pointer>)` was created to facilitate easy creation of `buffer_type` clasess. The first argument is the desired name of the derived class, it must be unique for each unique buffer type. Within the macro function the class name argument will be prefixed with `buftype_` resulting in a class named `buftype_<classname>`. The second argument to the macro function is a pointer of type `factory_func_ptr` to a simple factory function for creating `buffer` derived class instances of the corresponding type. Although not required it is recommended that the factory function be made a static function within the `buffer` derived class.  Likewise it is also recommended that the `buffer_type` be included as a static member (called `type` by convention) within the `buffer` derived class. 
+
+Below is a simple example showing usage of `MAKE_CUSTOM_BUFFER_TYPE` for the fictional `my_device_buffer` class (`my_device_buffer.h`):
+```c++
+class my_device_buffer : public buffer_single_mapped
+{
+public:
+
+    static buffer_type type;
+
+    virtual ~my_device_buffer();
+
+    // Required buffer_single_mapped functions omitted for brevity
+
+    /*!
+     * \brief Creates a new my_device_buffer object
+     *
+     * \return pointer to buffer base class
+     */
+    static buffer_sptr make_my_device_buffer(int nitems,
+                                             std::size_t sizeof_item,
+                                             uint64_t downstream_lcm_nitems,
+                                             block_sptr link,
+                                             block_sptr buf_owner);
+
+private:
+
+    /*!
+     * \brief constructor is private.  Use the static make_my_device_buffer
+     * function to create instances.
+     */
+    my_device_buffer(int nitems,
+                     size_t sizeof_item,
+                     uint64_t downstream_lcm_nitems,
+                     block_sptr link,
+                     block_sptr buf_owner);
+};
+
+// Create a buffer type
+MAKE_CUSTOM_BUFFER_TYPE(MY_DEVICE, &my_device_buffer::make_my_device_buffer)
+```
+Within `my_device_buffer.cc`:
+```c++
+buffer_type my_device_buffer::type(buftype_MY_DEVICE{});
+```
+
 
 ### Replace Upstream
 
