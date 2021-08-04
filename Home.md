@@ -107,6 +107,10 @@ The `buffer_single_mapped` class is itself an abstract class that represents the
 
 Additional minor refactoring of the `buffer_reader` class was also necessary to support the single mapped buffer abstraction. The `buffer_reader_sm` ("sm" for single mapped) was created to customize the behavior of several `buffer_reader` functions when used with `buffer_single_mapped` derived classes. To support this, several functions in the `buffer_reader` class were marked virtual. The `buffer_reader_sm` then derives from `buffer_reader` and overrides those virtual functions. The `buffer_reader` class was also slightly refactored to redirect most calls back to the corresponding `buffer` object where possible. This refactoring eliminated the need to create a specific `buffer_reader` derived class to accompany each `buffer_single_mapped` derived class. That is, it should be possible to use `buffer_reader_sm` with any `buffer_single_mapped` derived class. For example, the `host_buffer`, `cuda_buffer`, and `hip_buffer` classes all utilized `buffer_reader_sm` without requiring their own corresponding specific derived classes.
 
+### host_buffer Class
+
+The `host_buffer` class is included as an example `buffer_single_mapped` derived class that is intended to be used for testing in the `qa_host_buffer.cc` test module. As its name suggests the `host_buffer` implements the `buffer_single_mapped` interface but using only host buffers and therefore does not require any specific accelerator device hardware.
+
 ### Buffer Type
 
 The `buffer_type` type (see `include/gnuradio/buffer_type.h`) was created to provide an easy mechanism to connect blocks with the potentially custom buffers that they intend to use. Furthermore `buffer_type` is intended do this in a type consistent way such that arbitrary `buffer_single_mapped` derived classes implementing "custom buffers" can be added easily via OOT modules. In addition to providing type information `buffer_type` instances also provide a mechanism, via a pointer to a simple factory function, to create the corresponding `buffer` derived class instance.
@@ -200,8 +204,6 @@ typedef void* (*memcpy_func_t)(void* dest, const void* src, std::size_t count);
 typedef void* (*memmove_func_t)(void* dest, const void* src, std::size_t count);
 ```
 In addition to the data movement functions, the underlying buffer on which to operate is also passed as an argument to the `input_blocked_callback_logic()` and `output_blocked_callback_logic()` functions. The `input_blocked_callback()` and `output_blocked_callback()` functions (which themselves must be implemented `buffer_single_mapped` derived class) must use a buffer's context to determine which underlying buffer pointer and corresponding data movement function pointers should be passed into the `input_blocked_callback_logic()` and `output_blocked_callback_logic()` functions.
-
-### host_buffer Class
 
 ### Custom Lock Interface
 
