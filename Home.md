@@ -109,7 +109,7 @@ Additional minor refactoring of the `buffer_reader` class was also necessary to 
 
 ### host_buffer Class
 
-The `host_buffer` class is included as an example `buffer_single_mapped` derived class that is intended to be used for testing in the `qa_host_buffer.cc` test module. As its name suggests the `host_buffer` implements the `buffer_single_mapped` interface but using only host buffers and therefore does not require any specific accelerator device hardware.
+The `host_buffer` class is included as an example `buffer_single_mapped` derived class that is intended to be used for testing in the `qa_host_buffer.cc` test module. As its name suggests the `host_buffer` class implements the `buffer_single_mapped` interface but using only host buffers and therefore does not require any specific accelerator device hardware.
 
 ### Buffer Type
 
