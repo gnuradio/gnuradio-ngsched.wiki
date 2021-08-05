@@ -107,9 +107,56 @@ The `buffer_single_mapped` class is itself an abstract class that represents the
 
 Additional minor refactoring of the `buffer_reader` class was also necessary to support the single mapped buffer abstraction. The `buffer_reader_sm` ("sm" for single mapped) was created to customize the behavior of several `buffer_reader` functions when used with `buffer_single_mapped` derived classes. To support this, several functions in the `buffer_reader` class were marked virtual. The `buffer_reader_sm` then derives from `buffer_reader` and overrides those virtual functions. The `buffer_reader` class was also slightly refactored to redirect most calls back to the corresponding `buffer` object where possible. This refactoring eliminated the need to create a specific `buffer_reader` derived class to accompany each `buffer_single_mapped` derived class. That is, it should be possible to use `buffer_reader_sm` with any `buffer_single_mapped` derived class. For example, the `host_buffer`, `cuda_buffer`, and `hip_buffer` classes all utilized `buffer_reader_sm` without requiring their own corresponding specific derived classes.
 
+### Device Buffer Encapsulation and Data Movement
+
+The single mapped buffer abstraction described above provides a suitable abstraction for managing device-specific buffers.  However additional functionality to support data movement is needed to incorporate accelerated blocks into GNU Radio. This functionality was also added to the `buffer_single_mapped` class.
+
+![flowgraph](https://i.imgur.com/Cp2bvGG.png)
+
+The diagram above shows a conceptual representation of an accelerated block within a simplified GNU Radio flowgraph. In the lower portion of the diagram the underlying buffer contained within the `buffer` object spanning the host to accelerator device boundary is shown as split into two pieces with a red arrow connecting the two. Each piece represents an underlying buffer residing on the host and accelerator device respectively. The red arrow represents the data movement path between underlying buffers across the host to accelerator device (and vice versa) boundary. `buffer_single_mapped` derived classes use the same arrangement shown in the lower portion of the diagram; they wrap two underlying buffers, a host buffer and a device-specific buffer, and the newly added `post_work()` function is used to explicitly move data between the two buffers. Note that the host buffer is provided directly by default by the `buffer_single_mapped` class while the device-specific buffer must be implemented in the derived class.
+
+The `post_work()` function was added to the `buffer` class interface. It is called in the `block_executor::run_one_iteration()` function after a block's `work()` function has been called and is responsible for performing the necessary device-specific data movement between the encapsulated underlying buffers. The `post_work()` function uses a buffer's assigned "context" (see [Replace Upstream](#replace-upstream) for details on buffer context) in order to conditionally move data between the buffers. Also note that the accelerated block interface supports back-to-back accelerated blocks provided that they reside on the same accelerator device. In this case the `post_work()` may simply perform a "no-op" as data may not need to be moved at all in order to be accessible by the downstream block (this concept is also called "zero copy").
+
+Below is a simplified (error checking removed for brevity) version of the `post_work()` function from the `cuda_buffer` class:
+
+```c++
+void cuda_buffer::post_work(int nitems)
+{
+    if (nitems <= 0) {
+        return;
+    }
+
+    // NOTE: when this function is called the write pointer has not yet been
+    // advanced so it can be used directly as the source ptr
+    switch (d_context) {
+    case buffer_context::HOST_TO_DEVICE: {
+        // Copy data from host buffer to device buffer
+        void* dest_ptr = &d_cuda_buf[d_write_index * d_sizeof_item];
+        cudaMemcpy(dest_ptr, write_pointer(), nitems * d_sizeof_item, cudaMemcpyHostToDevice);
+    } break;
+
+    case buffer_context::DEVICE_TO_HOST: {
+        // Copy data from device buffer to host buffer
+        void* dest_ptr = &d_base[d_write_index * d_sizeof_item];
+        cudaMemcpy(dest_ptr, write_pointer(), nitems * d_sizeof_item, cudaMemcpyDeviceToHost);
+    } break;
+
+    case buffer_context::DEVICE_TO_DEVICE:
+        // No op FTW!
+        break;
+
+    default:
+        std::ostringstream msg;
+        msg << "Unexpected context for cuda_buffer: " << d_context;
+        GR_LOG_ERROR(d_logger, msg.str());
+        throw std::runtime_error(msg.str());
+    }
+}
+```
+
 ### host_buffer Class
 
-The `host_buffer` class is included as an example `buffer_single_mapped` derived class that is intended to be used for testing in the `qa_host_buffer.cc` test module. As its name suggests the `host_buffer` class implements the `buffer_single_mapped` interface but using only host buffers and therefore does not require any specific accelerator device hardware.
+The `host_buffer` class is included as an example `buffer_single_mapped` derived class that is intended to be used for testing in the `qa_host_buffer.cc` test module. As its name suggests the `host_buffer` class implements the `buffer_single_mapped` interface but using only host buffers and therefore does not require any specific accelerator device hardware. 
 
 ### Buffer Type
 
@@ -213,8 +260,9 @@ Several additions were added to the `buffer` class to build such a locking mecha
 
 The `custom_lock` class implements an [RAII style](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization) lock (similar to `std::lock_guard`) using a mutex and a pointer to an object implementing the `custom_lock_if`. The `custom_lock_if` includes two functions `on_lock()` and `on_unlock()` that are called when the created `custom_lock` object is locked (constructed) and unlocked (destructed) respectively. The `buffer` class's implementation of `on_lock()` uses a condition variable to wait until the active pointer count is zero and the callback flag is false. The condition variable then locks the passed mutex when the condition is met. This ensures that no blocks have active pointers into the buffer and that no other callback are currently executing on the buffer.  Furthermore locking the mutex prevents other blocks from calculating pointers into the buffer until the lock is unlocked and the mutex is released. The custom lock interface as implemented but the `buffer` class provides sufficient protection that allows the `input_blocked_callback()` and `output_blocked_callback()` functions to execute safely. 
 
-### Data Movement
+## Acknowledgements
 
-post_work() context
+The work described herein was performed by David Sorber between August 2020 and August 2021. 
 
+I would like to thank both Joshua Morman and Seth Hitefield for their support and feedback during this project. 
 
