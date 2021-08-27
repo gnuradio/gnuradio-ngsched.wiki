@@ -53,7 +53,7 @@ The following instructions illustrate how to write a block using a "custom buffe
 ```c++
 #include <cuda_buffer/cuda_buffer.h>
 ```
-3. Next, within the block's constructor update the `gr::ios_ignature` to include the desired buffer's type. For example:
+3. Next, within the block's constructor update the `gr::io_signature` to include the desired buffer's type. For example:
 ```c++
 new_block_impl::new_block_impl()
     : gr::block("my_new_block",
@@ -80,6 +80,9 @@ int new_block_impl::general_work(int noutput_items,
     . . .
 }
 ```
+## Benchmarks
+
+Benchmark methodology and results are presented [[here|Benchmark-Data]].
 
 ## Detailed Design
 
